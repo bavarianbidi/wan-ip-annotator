@@ -1,0 +1,21 @@
+apiVersion: router.wan-ip-annotator.io/v1alpha1
+kind: FritzBox
+metadata:
+  labels:
+    app.kubernetes.io/name: wan-ip-annotator
+    app.kubernetes.io/managed-by: kustomize
+  name: fritzbox-sample
+spec:
+  ipaddress: 192.168.178.1
+  authentication:
+    username:
+      name: fritzbox-credentials
+      key: username
+    pasword:
+      name: fritzbox-credentials
+      key: password
+  sources:
+    - stack: IPv4
+      type: DSL
+    - stack: IPv6
+      type: DSL

@@ -1,0 +1,38 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-hetzner
+    external-dns.kubernetes.io/hostname: demo.constanti.de
+    external-dns.kubernetes.io/target: <fritz-box-ipv4>
+  labels:
+    wan-ip-annotator/router-type: fritzbox
+    wan-ip-annotator/router-name: fritzbox-sample
+  name: demo
+  namespace: whoami
+spec:
+  gatewayClassName: internet
+  listeners:
+  - allowedRoutes:
+      namespaces:
+        from: Same
+    hostname: demo.constanti.de
+    name: https
+    port: 443
+    protocol: HTTPS
+    tls:
+      certificateRefs:
+      - group: ""
+        kind: Secret
+        name: demo-constanti-de-tls
+      mode: Terminate
+  - allowedRoutes:
+      kinds:
+      - group: gateway.networking.k8s.io
+        kind: HTTPRoute
+      namespaces:
+        from: Same
+    hostname: demo.constanti.de
+    name: http
+    port: 80
+    protocol: HTTP
