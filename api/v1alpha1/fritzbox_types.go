@@ -89,10 +89,10 @@ type FritzBoxStatus struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
-//+kubebuilder:printcolumn:name="External IPv4",type="string",JSONPath=".status.externalIPv4"
-//+kubebuilder:printcolumn:name="External IPv6",type="string",JSONPath=".status.externalIPv6"
-//+kubebuilder:printcolumn:name="MyFritz DNS Name",type="string",JSONPath=".status.myFritzDNSName",priority=1
-//+kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp",description="Time duration since creation of GitHubEndpoint"
+// +kubebuilder:printcolumn:name="External IPv4",type="string",JSONPath=".status.externalIPv4"
+// +kubebuilder:printcolumn:name="External IPv6",type="string",JSONPath=".status.externalIPv6"
+// +kubebuilder:printcolumn:name="MyFritz DNS Name",type="string",JSONPath=".status.myFritzDNSName",priority=1
+// +kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp",description="Time duration since creation of GitHubEndpoint"
 
 // FritzBox is the Schema for the fritzboxes API
 type FritzBox struct {
