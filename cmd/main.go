@@ -26,7 +26,9 @@ import (
 	// to ensure that exec-entrypoint and run can make use of them.
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/selection"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -42,6 +44,7 @@ import (
 
 	routerv1alpha1 "github.com/bavarianbidi/wan-ip-annotator/api/v1alpha1"
 	"github.com/bavarianbidi/wan-ip-annotator/internal/controller"
+	"github.com/bavarianbidi/wan-ip-annotator/internal/key"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -166,7 +169,7 @@ func main() {
 
 	syncPeriod := 10 * time.Minute
 
-	routerNameSelector, err := controller.RouterNameSelector()
+	routerNameSelector, err := routerNameSelector()
 	if err != nil {
 		setupLog.Error(err, "unable to create router name selector")
 		os.Exit(1)
@@ -239,4 +242,13 @@ func main() {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)
 	}
+}
+
+// RouterNameSelector selects objects that have the router-name label set.
+func routerNameSelector() (labels.Selector, error) {
+	requirement, err := labels.NewRequirement(key.RouterNameLabel, selection.Exists, nil)
+	if err != nil {
+		return nil, err
+	}
+	return labels.NewSelector().Add(*requirement), nil
 }

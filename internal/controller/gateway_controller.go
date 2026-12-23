@@ -20,11 +20,10 @@ import (
 	"context"
 
 	routerv1alpha1 "github.com/bavarianbidi/wan-ip-annotator/api/v1alpha1"
+	"github.com/bavarianbidi/wan-ip-annotator/internal/key"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/selection"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -44,36 +43,22 @@ type GatewayReconciler struct {
 	Scheme *runtime.Scheme
 }
 
-// +kubebuilder:rbac:groups=gateway.networking.k8s.io.wan-ip-annotator.io,resources=gateways,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=gateway.networking.k8s.io.wan-ip-annotator.io,resources=gateways/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=gateway.networking.k8s.io.wan-ip-annotator.io,resources=gateways/finalizers,verbs=update
+// +kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=gateways,verbs=get;list;watch;update;patch
 
-// Reconcile is part of the main kubernetes reconciliation loop which aims to
-// move the current state of the cluster closer to the desired state.
-// TODO(user): Modify the Reconcile function to compare the state specified by
-// the Gateway object against the actual cluster state, and then
-// perform operations to make the cluster state reflect the state specified by
-// the user.
-//
-// For more details, check Reconcile and its Result here:
-// - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.25.0/pkg/reconcile
+// Reconcile is the main reconcile loop
 func (r *GatewayReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 
 	log := logf.FromContext(ctx)
+	log.Info("reconciling gateway")
 
 	gateway := &gatewaynetworkingk8siov1.Gateway{}
 	if err := r.Get(ctx, req.NamespacedName, gateway); err != nil {
 		if apierrors.IsNotFound(err) {
 			return ctrl.Result{}, nil
 		}
-		log.Error(err, "cannot fetch Pool")
+		log.Error(err, "cannot fetch Gateway")
 		return ctrl.Result{}, err
 	}
-
-	// future plan
-	// add a wan-ip-annotator condition
-
-	log.Info("reconciling gateway")
 
 	// with the gateway at hand we need to get the reference to the external router
 	// to get the IP address
@@ -81,49 +66,40 @@ func (r *GatewayReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 
 	gatewayLabels := gateway.GetLabels()
 	for k, v := range gatewayLabels {
-		log.Info("label and values", "key", k, "value", v)
-		if k == routerNameLabel {
+		if k == key.RouterNameLabel {
 			routerNamespacedName.Name = v
 		}
 
-		// if k == routerNameSpaceLabel {
-		// routerNamespacedName.Namespace = v
-		routerNamespacedName.Namespace = "default"
-		// }
+		if k == key.RouterNameSpaceLabel {
+			routerNamespacedName.Namespace = v
+		}
 	}
 
+	// get FritzBox
+	// if it doesn't exist - end gateway reconciliation with an error
 	router := &routerv1alpha1.FritzBox{}
 	if err := r.Get(ctx, routerNamespacedName, router); err != nil {
-		if apierrors.IsNotFound(err) {
-			log.Error(err, "router does not exist")
-			return ctrl.Result{}, nil
-		}
-		log.Error(err, "cannot fetch Pool")
+		log.Error(err, "Failed to get FritzBox")
 		return ctrl.Result{}, err
 	}
 
-	if gateway.Annotations[targetAnnotation] == router.Status.ExternalIPv4 {
+	// if FritzBox externalIPv4 is still equal to annotation "external-dns.kubernetes.io/target" no need to update something
+	if gateway.Annotations[key.TargetAnnotation] == router.Status.ExternalIPv4 {
 		log.Info("current IP still valid - no need to update Gateway target")
 		return ctrl.Result{}, nil
 	}
 
 	gwApplyConfig := gatewaynetworkingk8siov1applyconfiguration.Gateway(gateway.Name, gateway.Namespace).
-		WithAnnotations(map[string]string{targetAnnotation: router.Status.ExternalIPv4})
-	if err := r.Apply(ctx, gwApplyConfig, client.FieldOwner(fieldOwner), client.ForceOwnership); err != nil {
+		WithAnnotations(map[string]string{key.TargetAnnotation: router.Status.ExternalIPv4})
+	if err := r.Apply(ctx, gwApplyConfig, client.FieldOwner(key.FieldOwner), client.ForceOwnership); err != nil {
 		return ctrl.Result{}, err
 	}
-	log.Info("Updated Gateway target", "namespace", gateway.Namespace, "name", gateway.Name, "target", router.Status.ExternalIPv4)
+	log.Info("Gateway target updated", "namespace", gateway.Namespace, "name", gateway.Name, "target", router.Status.ExternalIPv4)
+
+	// future plan
+	// add a wan-ip-annotator condition
 
 	return ctrl.Result{}, nil
-}
-
-// RouterNameSelector selects objects that have the router-name label set.
-func RouterNameSelector() (labels.Selector, error) {
-	requirement, err := labels.NewRequirement(routerNameLabel, selection.Exists, nil)
-	if err != nil {
-		return nil, err
-	}
-	return labels.NewSelector().Add(*requirement), nil
 }
 
 // SetupWithManager sets up the controller with the Manager.
@@ -159,8 +135,8 @@ func (r *GatewayReconciler) gatewaysForFritzBox(ctx context.Context, obj client.
 
 	gateways := &gatewaynetworkingk8siov1.GatewayList{}
 	if err := r.List(ctx, gateways, client.MatchingLabels{
-		routerTypeLabel: routerTypeFritzBox,
-		routerNameLabel: obj.GetName(),
+		key.RouterTypeLabel: key.RouterTypeFritzBox,
+		key.RouterNameLabel: obj.GetName(),
 	}); err != nil {
 		log.Error(err, "Failed to list Gateways for FritzBox")
 		return nil

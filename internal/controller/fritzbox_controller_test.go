@@ -21,6 +21,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -50,7 +51,19 @@ var _ = Describe("FritzBox Controller", func() {
 				resource := &routerv1alpha1.FritzBox{
 					Name:      resourceName,
 					Namespace: resourceNamespace,
-					// TODO(user): Specify other spec details if needed.
+					Spec: routerv1alpha1.FritzBoxSpec{
+						IPAddress: "192.168.178.1",
+						Authentication: routerv1alpha1.Authentication{
+							Username: v1.SecretKeySelector{
+								Name: "fritzbox-credential",
+								Key:  "username",
+							},
+							Password: v1.SecretKeySelector{
+								Name: "fritzbox-credential",
+								Key:  "password",
+							},
+						},
+					},
 				}
 				Expect(k8sClient.Create(ctx, resource)).To(Succeed())
 			}
@@ -76,6 +89,21 @@ var _ = Describe("FritzBox Controller", func() {
 				NamespacedName: typeNamespacedName,
 			})
 			Expect(err).NotTo(HaveOccurred())
+			// TODO(user): Add more specific assertions depending on your controller's reconciliation logic.
+			// Example: If you expect a certain status condition after reconciliation, verify it here.
+		})
+		It("should fail the reconcile the resource as secret is missing", func() {
+			By("Reconciling the created resource")
+			controllerReconciler := &FritzBoxReconciler{
+				Client: k8sClient,
+				Scheme: k8sClient.Scheme(),
+			}
+
+			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{
+				NamespacedName: typeNamespacedName,
+			})
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(HavePrefix("Failed to read username from Secret"))
 			// TODO(user): Add more specific assertions depending on your controller's reconciliation logic.
 			// Example: If you expect a certain status condition after reconciliation, verify it here.
 		})

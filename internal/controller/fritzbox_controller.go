@@ -36,15 +36,7 @@ import (
 
 	routerv1alpha1 "github.com/bavarianbidi/wan-ip-annotator/api/v1alpha1"
 	"github.com/bavarianbidi/wan-ip-annotator/internal/client/fritz"
-)
-
-const (
-	routerTypeLabel      = "wan-ip-annotator/router-type"
-	routerNameLabel      = "wan-ip-annotator/router-name"
-	routerNameSpaceLabel = "wan-ip-annotator/router-namespace"
-	routerTypeFritzBox   = "fritzbox"
-	targetAnnotation     = "external-dns.kubernetes.io/target"
-	fieldOwner           = "wan-ip-annotator"
+	"github.com/bavarianbidi/wan-ip-annotator/internal/key"
 )
 
 // FritzBoxReconciler reconciles a FritzBox object
@@ -56,7 +48,6 @@ type FritzBoxReconciler struct {
 // +kubebuilder:rbac:groups=router.wan-ip-annotator.io,resources=fritzboxes,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=router.wan-ip-annotator.io,resources=fritzboxes/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=router.wan-ip-annotator.io,resources=fritzboxes/finalizers,verbs=update
-// +kubebuilder:rbac:groups=gateway.networking.k8s.io,resources=gateways,verbs=get;list;watch;update;patch
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 
 // Reconcile is part of the main kubernetes reconciliation loop which aims to
@@ -84,6 +75,7 @@ func (r *FritzBoxReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 
 	username, err := r.secretValue(ctx, fritzBox.Namespace, fritzBox.Spec.Authentication.Username)
 	if err != nil {
+		err = fmt.Errorf("Failed to read username from Secret: %w", err)
 		log.Error(err, "Failed to read username from Secret")
 		return ctrl.Result{}, err
 	}
@@ -94,10 +86,7 @@ func (r *FritzBoxReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 		return ctrl.Result{}, err
 	}
 
-	host := "fritz.box"
-	if fritzBox.Spec.IPAddress != nil {
-		host = *fritzBox.Spec.IPAddress
-	}
+	host := fritzBox.Spec.IPAddress
 
 	log.Info("try to get WAN addresses")
 
@@ -149,7 +138,7 @@ func (r *FritzBoxReconciler) fritzBoxForGateway(ctx context.Context, obj client.
 
 	var requests []reconcile.Request
 	for _, fritzBox := range fritzBoxes.Items {
-		if fritzBox.Name == obj.GetLabels()[routerNameLabel] {
+		if fritzBox.Name == obj.GetLabels()[key.RouterNameLabel] {
 			requests = append(requests, reconcile.Request{
 				Namespace: fritzBox.Namespace, Name: fritzBox.Name,
 			})
@@ -168,7 +157,7 @@ func (r *FritzBoxReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			&gatewayv1.Gateway{},
 			handler.EnqueueRequestsFromMapFunc(r.fritzBoxForGateway),
 			builder.WithPredicates(predicate.NewPredicateFuncs(func(obj client.Object) bool {
-				return obj.GetLabels()[routerTypeLabel] == routerTypeFritzBox
+				return obj.GetLabels()[key.RouterTypeLabel] == key.RouterTypeFritzBox
 			})),
 		).
 		Complete(r)
