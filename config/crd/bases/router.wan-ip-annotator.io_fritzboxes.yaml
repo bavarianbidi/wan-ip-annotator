@@ -14,7 +14,22 @@ spec:
     singular: fritzbox
   scope: Namespaced
   versions:
-  - name: v1alpha1
+  - additionalPrinterColumns:
+    - jsonPath: .status.externalIPv4
+      name: External IPv4
+      type: string
+    - jsonPath: .status.externalIPv6
+      name: External IPv6
+      type: string
+    - jsonPath: .status.myFritzDNSName
+      name: MyFritz DNS Name
+      priority: 1
+      type: string
+    - description: Time duration since creation of GitHubEndpoint
+      jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
     schema:
       openAPIV3Schema:
         description: FritzBox is the Schema for the fritzboxes API
@@ -38,11 +53,15 @@ spec:
             type: object
           spec:
             description: spec defines the desired state of FritzBox
+            minProperties: 1
             properties:
               authentication:
+                description: authentication defines the credentials used to authenticate
+                  against the fritzBox!
                 properties:
-                  pasword:
-                    description: SecretKeySelector selects a key of a Secret.
+                  password:
+                    description: password is the password to authenticate against
+                      the fritzBox!
                     properties:
                       key:
                         description: The key of the secret to select from.  Must be
@@ -66,7 +85,8 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                   username:
-                    description: SecretKeySelector selects a key of a Secret.
+                    description: username is the user name to authenticate against
+                      the fritzBox!
                     properties:
                       key:
                         description: The key of the secret to select from.  Must be
@@ -90,21 +110,22 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                 required:
-                - pasword
+                - password
                 - username
                 type: object
               ipaddress:
+                description: ipaddress defines the network address of the fritzBox!
+                maxLength: 4096
+                minLength: 1
                 type: string
             required:
             - authentication
+            - ipaddress
             type: object
           status:
             description: status defines the observed state of FritzBox
+            minProperties: 1
             properties:
-              InternalIPv4:
-                type: string
-              MyFritzDNSName:
-                type: string
               conditions:
                 description: |-
                   conditions represent the current state of the FritzBox resource.
@@ -170,13 +191,34 @@ spec:
                   - status
                   - type
                   type: object
+                maxItems: 32
+                minItems: 0
                 type: array
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
               externalIPv4:
+                description: externalIPv4 is the external assigned IPv4 address where
+                  the fritzBox! is reachable from the internet.
+                maxLength: 4096
+                minLength: 1
                 type: string
               externalIPv6:
+                description: externalIPv6 is the external assigned IPv6 address where
+                  the fritzBox! is reachable from the internet.
+                maxLength: 4096
+                minLength: 1
+                type: string
+              internalIPv4:
+                description: internalIPv4 is the internal IP address of the fritzBox!
+                maxLength: 4096
+                minLength: 1
+                type: string
+              myFritzDNSName:
+                description: myFritzDNSName gives the FQDN of the external IPv4 if
+                  myFritz is enabled.
+                maxLength: 4096
+                minLength: 1
                 type: string
             type: object
         required:

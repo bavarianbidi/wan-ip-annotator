@@ -23,27 +23,31 @@ import (
 )
 
 // FritzBoxSpec defines the desired state of FritzBox!
+// +kubebuilder:validation:MinProperties=1
 type FritzBoxSpec struct {
 	// ipaddress defines the network address of the fritzBox!
-	// +kubebuilder:required
-	IPAddress *string `json:"ipaddress"`
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=4096
+	IPAddress string `json:"ipaddress,omitempty"`
 
 	// authentication defines the credentials used to authenticate against the fritzBox!
-	// +kubebuilder:required
-	Authentication Authentication `json:"authentication"`
+	// +required
+	Authentication Authentication `json:"authentication,omitzero"`
 }
 
 type Authentication struct {
 	// username is the user name to authenticate against the fritzBox!
-	// +kubebuilder:required
-	Username corev1.SecretKeySelector `json:"username"`
+	// +required
+	Username corev1.SecretKeySelector `json:"username,omitempty"`
 
 	// password is the password to authenticate against the fritzBox!
-	// +kubebuilder:required
-	Password corev1.SecretKeySelector `json:"password"`
+	// +required
+	Password corev1.SecretKeySelector `json:"password,omitempty"`
 }
 
 // FritzBoxStatus defines the observed state of FritzBox.
+// +kubebuilder:validation:MinProperties=1
 type FritzBoxStatus struct {
 	// conditions represent the current state of the FritzBox resource.
 	// Each condition has a unique type and reflects the status of a specific aspect of the resource.
@@ -57,20 +61,38 @@ type FritzBoxStatus struct {
 	// +listType=map
 	// +listMapKey=type
 	// +optional
+	// +kubebuilder:validation:MinItems=0
+	// +kubebuilder:validation:MaxItems=32
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 
 	// externalIPv4 is the external assigned IPv4 address where the fritzBox! is reachable from the internet.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=4096
 	ExternalIPv4 string `json:"externalIPv4,omitempty"`
 	// externalIPv6 is the external assigned IPv6 address where the fritzBox! is reachable from the internet.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=4096
 	ExternalIPv6 string `json:"externalIPv6,omitempty"`
 	// internalIPv4 is the internal IP address of the fritzBox!
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=4096
 	InternalIPv4 string `json:"internalIPv4,omitempty"`
 	// myFritzDNSName gives the FQDN of the external IPv4 if myFritz is enabled.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=4096
 	MyFritzDNSName string `json:"myFritzDNSName,omitempty"`
 }
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
+//+kubebuilder:printcolumn:name="External IPv4",type="string",JSONPath=".status.externalIPv4"
+//+kubebuilder:printcolumn:name="External IPv6",type="string",JSONPath=".status.externalIPv6"
+//+kubebuilder:printcolumn:name="MyFritz DNS Name",type="string",JSONPath=".status.myFritzDNSName",priority=1
+//+kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp",description="Time duration since creation of GitHubEndpoint"
 
 // FritzBox is the Schema for the fritzboxes API
 type FritzBox struct {
@@ -82,7 +104,7 @@ type FritzBox struct {
 
 	// spec defines the desired state of FritzBox
 	// +required
-	Spec FritzBoxSpec `json:"spec"`
+	Spec FritzBoxSpec `json:"spec,omitzero"`
 
 	// status defines the observed state of FritzBox
 	// +optional
