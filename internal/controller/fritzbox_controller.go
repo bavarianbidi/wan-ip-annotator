@@ -42,7 +42,8 @@ import (
 // FritzBoxReconciler reconciles a FritzBox object
 type FritzBoxReconciler struct {
 	client.Client
-	Scheme *runtime.Scheme
+	Scheme                *runtime.Scheme
+	newFritzGatewayClient func(host, username, password string) fritz.FritzGatewayClient
 }
 
 // +kubebuilder:rbac:groups=router.wan-ip-annotator.io,resources=fritzboxes,verbs=get;list;watch;create;update;patch;delete
@@ -75,13 +76,14 @@ func (r *FritzBoxReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 
 	username, err := r.secretValue(ctx, fritzBox.Namespace, fritzBox.Spec.Authentication.Username)
 	if err != nil {
-		err = fmt.Errorf("Failed to read username from Secret: %w", err)
+		err = fmt.Errorf("failed to read username from Secret: %w", err)
 		log.Error(err, "Failed to read username from Secret")
 		return ctrl.Result{}, err
 	}
 
 	password, err := r.secretValue(ctx, fritzBox.Namespace, fritzBox.Spec.Authentication.Password)
 	if err != nil {
+		err = fmt.Errorf("failed to read password from Secret: %w", err)
 		log.Error(err, "Failed to read password from Secret")
 		return ctrl.Result{}, err
 	}
@@ -90,10 +92,10 @@ func (r *FritzBoxReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 
 	log.Info("try to get WAN addresses")
 
-	fbClient := fritz.NewFritzGatewayClient(host, username, password)
+	fbClient := r.fritzClient(host, username, password)
 	fbInfo, err := fbClient.GetAppRemoteInfo()
 	if err != nil {
-		log.Error(err, "Failed to get remote info from FritzBox")
+		log.Error(err, "failed to get remote info from FritzBox")
 		return ctrl.Result{}, err
 
 	}
@@ -111,6 +113,13 @@ func (r *FritzBoxReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	}
 
 	return ctrl.Result{}, nil
+}
+
+func (r *FritzBoxReconciler) fritzClient(host, username, password string) fritz.FritzGatewayClient {
+	if r.newFritzGatewayClient != nil {
+		return r.newFritzGatewayClient(host, username, password)
+	}
+	return fritz.NewFritzGatewayClient(host, username, password)
 }
 
 func (r *FritzBoxReconciler) secretValue(ctx context.Context, namespace string, selector corev1.SecretKeySelector) (string, error) {

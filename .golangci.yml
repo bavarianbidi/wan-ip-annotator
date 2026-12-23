@@ -187,6 +187,10 @@ linters:
           - dupl
           - lll
         path: internal/*
+      - linters:
+          - dupl
+          - goconst
+        path: '(.+)_test\.go'
     paths:
       - third_party$
       - builtin$

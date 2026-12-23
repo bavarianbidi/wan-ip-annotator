@@ -19,14 +19,18 @@ package controller
 import (
 	"context"
 
+	"github.com/nitram509/gofritz/pkg/tr064model"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"go.uber.org/mock/gomock"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	routerv1alpha1 "github.com/bavarianbidi/wan-ip-annotator/api/v1alpha1"
+	"github.com/bavarianbidi/wan-ip-annotator/internal/client/fritz"
+	fritzmock "github.com/bavarianbidi/wan-ip-annotator/internal/client/fritz/mock"
 )
 
 var _ = Describe("FritzBox Controller", func() {
@@ -79,18 +83,54 @@ var _ = Describe("FritzBox Controller", func() {
 			Expect(k8sClient.Delete(ctx, resource)).To(Succeed())
 		})
 		It("should successfully reconcile the resource", func() {
+			By("creating the credentials Secret")
+			secret := &v1.Secret{
+				Name:      "fritzbox-credential",
+				Namespace: resourceNamespace,
+				Data: map[string][]byte{
+					"username": []byte("test-user"),
+					"password": []byte("test-password"),
+				},
+			}
+			Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+			DeferCleanup(func() {
+				Expect(k8sClient.Delete(ctx, secret)).To(Succeed())
+			})
+
+			mockController := gomock.NewController(GinkgoT())
+			mockClient := fritzmock.NewMockFritzGatewayClient(mockController)
+			response := tr064model.GetAppRemoteInfoResponse{
+				ExternalIPAddress:   "203.0.113.1",
+				ExternalIPv6Address: "2001:db8::1",
+				IPAddress:           "192.168.178.1",
+				MyFritzDynDNSName:   "example.myfritz.net",
+			}
+			mockClient.EXPECT().GetAppRemoteInfo().Return(response, nil).Times(1)
+
 			By("Reconciling the created resource")
 			controllerReconciler := &FritzBoxReconciler{
 				Client: k8sClient,
 				Scheme: k8sClient.Scheme(),
+				newFritzGatewayClient: func(host, username, password string) fritz.FritzGatewayClient {
+					Expect(host).To(Equal("192.168.178.1"))
+					Expect(username).To(Equal("test-user"))
+					Expect(password).To(Equal("test-password"))
+					return mockClient
+				},
 			}
 
 			_, err := controllerReconciler.Reconcile(ctx, reconcile.Request{
 				NamespacedName: typeNamespacedName,
 			})
 			Expect(err).NotTo(HaveOccurred())
-			// TODO(user): Add more specific assertions depending on your controller's reconciliation logic.
-			// Example: If you expect a certain status condition after reconciliation, verify it here.
+
+			By("checking the persisted FritzBox status")
+			updated := &routerv1alpha1.FritzBox{}
+			Expect(k8sClient.Get(ctx, typeNamespacedName, updated)).To(Succeed())
+			Expect(updated.Status.ExternalIPv4).To(Equal(response.ExternalIPAddress))
+			Expect(updated.Status.ExternalIPv6).To(Equal(response.ExternalIPv6Address))
+			Expect(updated.Status.InternalIPv4).To(Equal(response.IPAddress))
+			Expect(updated.Status.MyFritzDNSName).To(Equal(response.MyFritzDynDNSName))
 		})
 		It("should fail the reconcile the resource as secret is missing", func() {
 			By("Reconciling the created resource")
@@ -103,9 +143,7 @@ var _ = Describe("FritzBox Controller", func() {
 				NamespacedName: typeNamespacedName,
 			})
 			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(HavePrefix("Failed to read username from Secret"))
-			// TODO(user): Add more specific assertions depending on your controller's reconciliation logic.
-			// Example: If you expect a certain status condition after reconciliation, verify it here.
+			Expect(err.Error()).To(HavePrefix("failed to read username from Secret"))
 		})
 	})
 })
