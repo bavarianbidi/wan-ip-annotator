@@ -6,35 +6,31 @@ resources for use by ExternalDNS.
 ## Description
 
 ```text
-+---------------------------+
-| FritzBox router           |
-+-------------+-------------+
-              | external IPv4
-              v
-+---------------------------+
-| FritzBox controller       |
-| (FritzBox reconciliation) |
-+-------------+-------------+
++---------------------------+ 
+| FritzBox controller       |                     +---------------------------+
+| (FritzBox reconciliation) | --- reads --------> | FritzBox router           |
++-------------+-------------+     external IPv4   +---------------------------+ 
+              |
               | writes status
               v
-+---------------------------+
-| FritzBox resource         |
-| status: external IPv4     |
-+-------------+-------------+
-              | reads IP
-              v
-+---------------------------+       +-------------------+
-| Gateway controller        | <---- | Gateway resources |
-| (Gateway reconciliation) |        | with router labels|
-+-------------+-------------+       +-------------------+
-              | sets ExternalDNS target on matching Gateways
-              |
-              +-------------------+-------------------+
-              v                   v                   v
-       +-------------+     +-------------+     +-------------+
-       | Gateway 1   |     | Gateway 2   |     | Gateway ... |
-       | target: IP  |     | target: IP  |     | target: IP  |
-       +-------------+     +-------------+     +-------------+
++---------------------------+                     +---------------------------+
+| FritzBox CR               | <--- reads -------- | Gateway controller        | 
+| status: external IPv4     |      IP from status | (Gateway reconciliation)  |
++---------------------------+                     +---------------------------+
+                                                          |
+                                                      sets ExternalDNS target 
+                                                      on matching Gateways
+                             +-------------------+        |
+                             | Gateway resources | <------+
+                             | with router labels|
+                             +--------+----------+
+                                      |
+                  +-------------------+-------------------+
+                  v                   v                   v
+           +-------------+     +-------------+     +-------------+
+           | Gateway 1   |     | Gateway 2   |     | Gateway ... |
+           | target: IP  |     | target: IP  |     | target: IP  |
+           +-------------+     +-------------+     +-------------+
 ```
 
 Gateways reference the FritzBox using the `router.wan-ip-annotator.io/type`,
