@@ -193,6 +193,7 @@ CONTROLLER_GEN ?= $(LOCALBIN)/controller-gen
 ENVTEST ?= $(LOCALBIN)/setup-envtest
 # With .custom-gcl.yml, lint uses a custom golangci-lint built with its plugins.
 GOLANGCI_LINT = $(LOCALBIN)/golangci-lint$(if $(wildcard .custom-gcl.yml),-custom-$(GOLANGCI_LINT_VERSION))
+GORELEASER ?= $(LOCALBIN)/goreleaser
 
 ## Tool Versions
 KUSTOMIZE_VERSION ?= v5.8.1
@@ -209,6 +210,7 @@ ENVTEST_K8S_VERSION ?= $(shell v='$(call gomodver,k8s.io/api)'; \
   printf '%s\n' "$$v" | sed -E 's/^v?[0-9]+\.([0-9]+).*/1.\1/')
 
 GOLANGCI_LINT_VERSION ?= v2.16.0
+GORELEASER_VERSION ?= v2.20.7
 .PHONY: kustomize
 kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.
 $(KUSTOMIZE): $(LOCALBIN)
@@ -239,6 +241,11 @@ $(LOCALBIN)/golangci-lint: $(LOCALBIN)
 $(LOCALBIN)/golangci-lint-custom-$(GOLANGCI_LINT_VERSION): .custom-gcl.yml | $(LOCALBIN)/golangci-lint
 	@echo "Building custom golangci-lint with plugins..."
 	"$(LOCALBIN)/golangci-lint" custom --version "$(GOLANGCI_LINT_VERSION)" --destination "$(LOCALBIN)" --name "$(notdir $@)"
+
+.PHONY: goreleaser
+goreleaser: $(GORELEASER) ## Download goreleaser locally if necessary.
+$(GORELEASER): $(LOCALBIN)
+	$(call go-install-tool,$(GORELEASER),github.com/goreleaser/goreleaser/v2,$(GORELEASER_VERSION))
 
 # go-install-tool will 'go install' any package with custom target and name of binary, if it doesn't exist
 # $1 - target path with name of binary
