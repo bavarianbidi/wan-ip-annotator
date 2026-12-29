@@ -194,10 +194,14 @@ ENVTEST ?= $(LOCALBIN)/setup-envtest
 # With .custom-gcl.yml, lint uses a custom golangci-lint built with its plugins.
 GOLANGCI_LINT = $(LOCALBIN)/golangci-lint$(if $(wildcard .custom-gcl.yml),-custom-$(GOLANGCI_LINT_VERSION))
 GORELEASER ?= $(LOCALBIN)/goreleaser
+SVU ?= $(LOCALBIN)/svu
 
 ## Tool Versions
 KUSTOMIZE_VERSION ?= v5.8.1
 CONTROLLER_TOOLS_VERSION ?= v0.22.0
+GOLANGCI_LINT_VERSION ?= v2.16.0
+GORELEASER_VERSION ?= v2.20.7
+SVU_VERSION ?= v3.4.4
 
 #ENVTEST_VERSION is the controller-runtime version to use for setup-envtest, derived from go.mod
 ENVTEST_VERSION ?= $(shell v='$(call gomodver,sigs.k8s.io/controller-runtime)'; \
@@ -209,8 +213,6 @@ ENVTEST_K8S_VERSION ?= $(shell v='$(call gomodver,k8s.io/api)'; \
   [ -n "$$v" ] || { echo "Set ENVTEST_K8S_VERSION manually (k8s.io/api replace has no tag)" >&2; exit 1; }; \
   printf '%s\n' "$$v" | sed -E 's/^v?[0-9]+\.([0-9]+).*/1.\1/')
 
-GOLANGCI_LINT_VERSION ?= v2.16.0
-GORELEASER_VERSION ?= v2.20.7
 .PHONY: kustomize
 kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.
 $(KUSTOMIZE): $(LOCALBIN)
@@ -245,7 +247,12 @@ $(LOCALBIN)/golangci-lint-custom-$(GOLANGCI_LINT_VERSION): .custom-gcl.yml | $(L
 .PHONY: goreleaser
 goreleaser: $(GORELEASER) ## Download goreleaser locally if necessary.
 $(GORELEASER): $(LOCALBIN)
-	$(call go-install-tool,$(GORELEASER),github.com/goreleaser/goreleaser/v2,$(GORELEASER_VERSION))
+	$(call go-install-tool,$(GORELEASER),github.com/goreleaser/goreleaser/v2,$(GORELEASER_VERSION))	
+
+.PHONY: svu
+svu: $(SVU) ## Download svu locally if necessary.
+$(SVU): $(LOCALBIN)
+	$(call go-install-tool,$(SVU),github.com/caarlos0/svu/v3,$(SVU_VERSION))
 
 # go-install-tool will 'go install' any package with custom target and name of binary, if it doesn't exist
 # $1 - target path with name of binary
