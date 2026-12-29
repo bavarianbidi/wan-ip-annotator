@@ -5,6 +5,8 @@ on:
     - cron: "0 6 1 * *"
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   version:
     name: Determine version
@@ -31,10 +33,6 @@ jobs:
 
       - name: Determine version
         id: version
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_VERSION: ${{ inputs.version }}
         run: |
           NEXT=$(bin/svu next)
           CURRENT=$(bin/svu current)
@@ -51,10 +49,21 @@ jobs:
           echo "next=$NEXT" >> "$GITHUB_OUTPUT"
           echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
 
+  release:
+    name: Build and release
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+      packages: write
+    with:
+      version: ${{ needs.version.outputs.next }}
+
   tag:
     name: Push git tag
-    needs: [version]
-    if: needs.version.outputs.release == 'true' && github.event_name != 'push'
+    needs: [version, release]
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -62,7 +71,8 @@ jobs:
       - name: Clone the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0  
+          fetch-depth: 0
+
       - name: Push tag
         env:
           NEXT: ${{ needs.version.outputs.next }}
