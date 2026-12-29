@@ -59,23 +59,3 @@ jobs:
       packages: write
     with:
       version: ${{ needs.version.outputs.next }}
-
-  tag:
-    name: Push git tag
-    needs: [version, release]
-    if: needs.version.outputs.release == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Clone the code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Push tag
-        env:
-          NEXT: ${{ needs.version.outputs.next }}
-        run: |
-          git tag "$NEXT"
-          git push origin "refs/tags/$NEXT"

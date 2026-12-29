@@ -64,6 +64,7 @@ changelog:
     exclude:
       - "^test:"
 release:
+  target_commitish: "{{ .Commit }}"
   prerelease: auto
   header: |
     Container image is available at `ghcr.io/bavarianbidi/wan-ip-annotator/{{ .ProjectName }}:v{{ .Version }}` 
