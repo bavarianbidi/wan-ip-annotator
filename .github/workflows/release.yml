@@ -42,8 +42,12 @@ jobs:
       - name: Install GoReleaser
         run: make goreleaser
 
+      - name: Tag release commit locally
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: git tag -f "$VERSION"
+
       - name: Run GoReleaser
         run: bin/goreleaser release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GORELEASER_CURRENT_TAG: ${{ inputs.version || github.ref_name }}
